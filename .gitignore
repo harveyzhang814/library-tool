@@ -1,0 +1,12 @@
+node_modules/
+dist/
+backend/data/
+data/
+.env
+*.db
+*.db-shm
+*.db-wal
+.DS_Store
+.cursor/
+.superpowers/
+test-results/

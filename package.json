@@ -1,0 +1,15 @@
+{
+  "name": "librarian-agent",
+  "private": true,
+  "workspaces": ["backend", "frontend"],
+  "scripts": {
+    "dev": "bash scripts/dev.sh",
+    "dev:stop": "bash scripts/dev.sh stop",
+    "dev:backend": "npm run dev -w backend",
+    "dev:frontend": "npm run dev -w frontend",
+    "test:backend": "npm run test -w backend",
+    "build:frontend": "npm run build -w frontend",
+    "test:e2e": "playwright test --config=playwright.config.ts",
+    "test:e2e:report": "playwright test --config=playwright.config.ts; echo '--- E2E report written to docs/reports/e2e-results.json ---'"
+  }
+}
