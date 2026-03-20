@@ -37,7 +37,7 @@ export default function FileUpload({ onUpload, currentFileName }: Props) {
         if (f) handle(f)
       }}
       onClick={() => inputRef.current?.click()}
-      className={`border-2 border-dashed p-6 text-center cursor-pointer transition-colors ${dragging ? 'border-[var(--line-strong)] bg-white' : 'border-[var(--line)] bg-[var(--surface)] hover:border-[var(--line-strong)]'}`}
+      className={`border-2 border-dashed py-3 px-4 text-center cursor-pointer transition-colors ${dragging ? 'border-[var(--line-strong)] bg-white' : 'border-[var(--line)] bg-[var(--surface)] hover:border-[var(--line-strong)]'}`}
     >
       <input
         ref={inputRef}
@@ -49,10 +49,8 @@ export default function FileUpload({ onUpload, currentFileName }: Props) {
         <p className="text-sm text-[var(--muted)]">上传中…</p>
       ) : error ? (
         <p className="text-sm text-red-500">{error}</p>
-      ) : currentFileName ? (
-        <p className="text-sm"><span className="text-[var(--ink)]">✓</span> {currentFileName} · 点击或拖拽替换</p>
       ) : (
-        <p className="text-sm text-[var(--muted)]">点击或拖拽文件上传</p>
+        <p className="text-sm text-[var(--muted)]">{currentFileName ? '点击或拖拽替换' : '点击或拖拽文件上传'}</p>
       )}
     </div>
   )

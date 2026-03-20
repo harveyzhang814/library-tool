@@ -106,7 +106,7 @@ export default function ListDetail() {
   return (
     <div className="space-y-6">
       <button onClick={handleBack} className="text-sm text-[var(--muted)] hover:text-[var(--ink)] mb-2 block cursor-pointer">← 返回</button>
-      <div className="flex flex-col md:flex-row md:justify-between md:items-start gap-4 border-b border-[var(--line)] pb-6">
+      <div className="flex flex-col md:flex-row md:justify-between md:items-start gap-4 pb-6">
         <div className="flex-1 mr-4">
           <p className="swiss-label mb-2">List Detail</p>
           <input
