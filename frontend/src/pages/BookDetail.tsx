@@ -14,7 +14,6 @@ export default function BookDetail() {
 
   const [book, setBook] = useState<Book | null>(null)
   const [allTags, setAllTags] = useState<Tag[]>([])
-  const [editing, setEditing] = useState(isNew)
   const [form, setForm] = useState<Partial<Book>>({ status: 'unread' })
   const [error, setError] = useState<string | null>(null)
 
@@ -30,24 +29,42 @@ export default function BookDetail() {
   if (error) return <p className="text-red-500 text-sm">{error}</p>
   if (!isNew && !book) return <p className="text-[var(--muted)]">加载中…</p>
 
-  const save = async () => {
-    if (isNew) {
-      const created = await booksApi.create({
-        title: form.title?.trim() || '未命名',
-        author: form.author?.trim() || undefined,
-        description: form.description?.trim() || undefined,
-        status: (form.status as BookStatus) || 'unread',
-      })
-      navigate(`/books/${created.id}`, { replace: true })
-      return
-    }
+  // Save a subset of fields immediately (for blur handlers)
+  const saveField = async (fields: Partial<Book>) => {
+    if (isNew || !id) return
     try {
-      const updated = await booksApi.update(id!, form)
-      setBook(updated)
-      setEditing(false)
+      const updated = await booksApi.update(id, fields)
+      // Preserve tags/lists which PATCH response doesn't include
+      setBook(prev => prev ? { ...updated, tags: prev.tags, lists: prev.lists } : updated)
     } catch (e: any) {
       setError('保存失败：' + (e.message ?? '未知错误'))
     }
+  }
+
+  // Final save on navigate — ensures any uncommitted text field changes are persisted
+  const handleBack = async () => {
+    if (!isNew && id) {
+      try {
+        await booksApi.update(id, {
+          title: form.title,
+          author: form.author ?? null,
+          description: form.description ?? null,
+        })
+      } catch {
+        // best-effort, still navigate
+      }
+    }
+    navigate(-1)
+  }
+
+  const handleCreate = async () => {
+    const created = await booksApi.create({
+      title: form.title?.trim() || '未命名',
+      author: form.author?.trim() || undefined,
+      description: form.description?.trim() || undefined,
+      status: (form.status as BookStatus) || 'unread',
+    })
+    navigate(`/books/${created.id}`, { replace: true })
   }
 
   const handleDelete = async () => {
@@ -77,56 +94,44 @@ export default function BookDetail() {
     setBook(prev => prev ? { ...prev, tags: updatedTags } : prev)
   }
 
+  const currentStatus = isNew ? form.status : book!.status
+
   return (
     <div className="max-w-3xl space-y-6">
-      <button onClick={() => navigate(-1)} className="text-sm text-[var(--muted)] hover:text-[var(--ink)] mb-2 block cursor-pointer">← 返回</button>
+      <button onClick={handleBack} className="text-sm text-[var(--muted)] hover:text-[var(--ink)] mb-2 block cursor-pointer">← 返回</button>
 
       <div className="flex flex-col md:flex-row md:justify-between md:items-start gap-4 border-b border-[var(--line)] pb-6">
-        {editing ? (
+        <div className="flex-1 mr-4">
+          {!isNew && <p className="swiss-label mb-2">Book Detail</p>}
           <input
             value={form.title ?? ''}
             onChange={e => setForm(p => ({ ...p, title: e.target.value }))}
+            onBlur={() => saveField({ title: form.title })}
             placeholder="书名"
             autoFocus={isNew}
-            className="text-3xl font-bold border-b border-[var(--line-strong)] outline-none bg-transparent w-full mr-4"
+            className="text-3xl font-bold border-b border-[var(--line-strong)] outline-none bg-transparent w-full"
             style={{ fontFamily: 'Syne, sans-serif' }}
           />
-        ) : (
-          <div>
-            <p className="swiss-label mb-2">Book Detail</p>
-            <h1 className="swiss-section-title">{book!.title}</h1>
-          </div>
-        )}
+        </div>
         <div className="flex gap-2 shrink-0">
           {isNew ? (
             <>
-              <button onClick={save} className="ui-btn-primary px-3 py-1 text-sm cursor-pointer">创建</button>
+              <button onClick={handleCreate} className="ui-btn-primary px-3 py-1 text-sm cursor-pointer">创建</button>
               <button onClick={() => navigate(-1)} className="ui-btn-secondary px-3 py-1 text-sm cursor-pointer">取消</button>
             </>
-          ) : editing ? (
-            <>
-              <button onClick={save} className="ui-btn-primary px-3 py-1 text-sm cursor-pointer">保存</button>
-              <button onClick={() => setEditing(false)} className="ui-btn-secondary px-3 py-1 text-sm cursor-pointer">取消</button>
-            </>
           ) : (
-            <>
-              <button onClick={() => setEditing(true)} className="ui-btn-secondary px-3 py-1 text-sm cursor-pointer">编辑</button>
-              <button onClick={handleDelete} className="ui-btn-danger px-3 py-1 text-sm cursor-pointer">删除</button>
-            </>
+            <button onClick={handleDelete} className="ui-btn-danger px-3 py-1 text-sm cursor-pointer">删除</button>
           )}
         </div>
       </div>
 
-      {editing ? (
-        <input
-          value={form.author ?? ''}
-          onChange={e => setForm(p => ({ ...p, author: e.target.value }))}
-          placeholder="作者"
-          className="text-sm text-[var(--muted)] border-b border-[var(--line)] outline-none bg-transparent w-full mb-4"
-        />
-      ) : book?.author && (
-        <p className="text-[var(--muted)] mb-4">{book.author}</p>
-      )}
+      <input
+        value={form.author ?? ''}
+        onChange={e => setForm(p => ({ ...p, author: e.target.value }))}
+        onBlur={() => saveField({ author: form.author || null })}
+        placeholder="作者"
+        className="text-sm text-[var(--muted)] border-b border-[var(--line)] outline-none bg-transparent w-full mb-4"
+      />
 
       {/* 状态与进度 */}
       <div className="ui-card p-4 mb-6">
@@ -138,21 +143,25 @@ export default function BookDetail() {
                 if (isNew) {
                   setForm(p => ({ ...p, status: s }))
                 } else {
-                  booksApi.update(id!, { status: s }).then(setBook)
+                  booksApi.update(id!, { status: s }).then(updated =>
+                    setBook(prev => prev ? { ...updated, tags: prev.tags, lists: prev.lists } : updated)
+                  )
                 }
               }}
-              className={`px-3 py-1 text-xs border transition-colors cursor-pointer ${(isNew ? form.status : book!.status) === s ? 'border-[var(--line-strong)] text-[var(--ink)] bg-white' : 'border-[var(--line)] text-[var(--muted)] hover:border-[var(--line-strong)]'}`}
+              className={`px-3 py-1 text-xs border transition-colors cursor-pointer ${currentStatus === s ? 'border-[var(--line-strong)] text-[var(--ink)] bg-white' : 'border-[var(--line)] text-[var(--muted)] hover:border-[var(--line-strong)]'}`}
             >
               {STATUS_LABEL[s]}
             </button>
           ))}
         </div>
-        {(isNew ? form.status : book!.status) === 'reading' && !isNew && (
+        {currentStatus === 'reading' && !isNew && (
           <div className="flex items-center gap-3">
             <ProgressBar value={book!.progress} />
             <input
               type="range" min={0} max={100} defaultValue={book!.progress}
-              onPointerUp={e => booksApi.update(id!, { progress: Number((e.target as HTMLInputElement).value) }).then(setBook)}
+              onPointerUp={e => booksApi.update(id!, { progress: Number((e.target as HTMLInputElement).value) }).then(updated =>
+                setBook(prev => prev ? { ...updated, tags: prev.tags, lists: prev.lists } : updated)
+              )}
               className="accent-black"
             />
           </div>
@@ -162,16 +171,14 @@ export default function BookDetail() {
       {/* 简介 */}
       <div className="mb-6">
         <h2 className="text-sm font-bold uppercase tracking-wider text-[var(--muted)] mb-2">简介</h2>
-        {editing ? (
-          <textarea
-            value={form.description ?? ''}
-            onChange={e => setForm(p => ({ ...p, description: e.target.value }))}
-            rows={4}
-            className="ui-textarea w-full p-3 text-sm"
-          />
-        ) : (
-          <p className="text-sm text-[var(--muted)] leading-relaxed">{book!.description ?? '暂无简介'}</p>
-        )}
+        <textarea
+          value={form.description ?? ''}
+          onChange={e => setForm(p => ({ ...p, description: e.target.value }))}
+          onBlur={() => saveField({ description: form.description || null })}
+          placeholder="暂无简介"
+          rows={4}
+          className="ui-textarea w-full p-3 text-sm"
+        />
       </div>
 
       {/* 标签（仅已存在的书籍） */}

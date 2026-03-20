@@ -9,6 +9,7 @@ export default function ListDetail() {
   const navigate = useNavigate()
   const [list, setList] = useState<(BookList & { books: (Book & { position: number })[] }) | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [form, setForm] = useState({ name: '', description: '' })
 
   // Panel state
   const [panelOpen, setPanelOpen] = useState(false)
@@ -16,10 +17,13 @@ export default function ListDetail() {
   const [panelLoading, setPanelLoading] = useState(false)
   const [panelError, setPanelError] = useState<string | null>(null)
   const [searchQ, setSearchQ] = useState('')
-  const [adding, setAdding] = useState<string | null>(null) // book_id currently being added
+  const [adding, setAdding] = useState<string | null>(null)
 
   useEffect(() => {
-    if (id) listsApi.get(id).then(setList).catch(() => setError('书单加载失败'))
+    if (id) listsApi.get(id).then(l => {
+      setList(l)
+      setForm({ name: l.name, description: l.description ?? '' })
+    }).catch(() => setError('书单加载失败'))
   }, [id])
 
   const fetchPanelBooks = useCallback(async (q: string) => {
@@ -35,19 +39,38 @@ export default function ListDetail() {
     }
   }, [])
 
-  // Open panel and load books
   const openPanel = () => {
     setPanelOpen(true)
     setSearchQ('')
   }
 
-  // Debounced search
   useEffect(() => {
     if (!panelOpen) return
     const delay = searchQ === '' ? 0 : 300
     const timer = setTimeout(() => fetchPanelBooks(searchQ), delay)
     return () => clearTimeout(timer)
   }, [searchQ, panelOpen, fetchPanelBooks])
+
+  const saveField = async (fields: { name?: string; description?: string }) => {
+    if (!id) return
+    try {
+      const updated = await listsApi.update(id, fields)
+      setList(prev => prev ? { ...prev, ...updated } : prev)
+    } catch {
+      setError('保存失败')
+    }
+  }
+
+  const handleBack = async () => {
+    if (id) {
+      try {
+        await listsApi.update(id, { name: form.name || undefined, description: form.description || undefined })
+      } catch {
+        // best-effort
+      }
+    }
+    navigate(-1)
+  }
 
   const handleAdd = async (bookId: string) => {
     if (!id || adding) return
@@ -82,14 +105,27 @@ export default function ListDetail() {
 
   return (
     <div className="space-y-6">
-      <button onClick={() => navigate(-1)} className="text-sm text-[var(--muted)] hover:text-[var(--ink)] mb-2 block cursor-pointer">← 返回</button>
+      <button onClick={handleBack} className="text-sm text-[var(--muted)] hover:text-[var(--ink)] mb-2 block cursor-pointer">← 返回</button>
       <div className="flex flex-col md:flex-row md:justify-between md:items-start gap-4 border-b border-[var(--line)] pb-6">
-        <div>
+        <div className="flex-1 mr-4">
           <p className="swiss-label mb-2">List Detail</p>
-          <h1 className="swiss-section-title mb-2">{list.name}</h1>
-          {list.description && <p className="text-[var(--muted)] text-sm">{list.description}</p>}
+          <input
+            value={form.name}
+            onChange={e => setForm(p => ({ ...p, name: e.target.value }))}
+            onBlur={() => saveField({ name: form.name || undefined })}
+            placeholder="书单名称"
+            className="text-3xl font-bold border-b border-[var(--line-strong)] outline-none bg-transparent w-full"
+            style={{ fontFamily: 'Syne, sans-serif' }}
+          />
+          <input
+            value={form.description}
+            onChange={e => setForm(p => ({ ...p, description: e.target.value }))}
+            onBlur={() => saveField({ description: form.description || undefined })}
+            placeholder="添加简介…"
+            className="text-sm text-[var(--muted)] border-b border-[var(--line)] outline-none bg-transparent w-full mt-2"
+          />
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 shrink-0">
           <button
             onClick={panelOpen ? () => setPanelOpen(false) : openPanel}
             className="ui-btn px-3 py-1.5 text-sm cursor-pointer"
