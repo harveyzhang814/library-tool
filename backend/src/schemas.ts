@@ -29,8 +29,8 @@ export const CreateBookSchema = z.object({
 
 export const UpdateBookSchema = z.object({
   title: z.string().min(1).optional(),
-  author: z.string().optional(),
-  description: z.string().optional(),
+  author: z.string().nullable().optional(),
+  description: z.string().nullable().optional(),
   status: BookStatusSchema.optional(),
   progress: z.number().int().min(0).max(100).optional(),
 }).refine(

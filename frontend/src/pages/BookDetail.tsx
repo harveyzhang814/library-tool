@@ -41,9 +41,13 @@ export default function BookDetail() {
       navigate(`/books/${created.id}`, { replace: true })
       return
     }
-    const updated = await booksApi.update(id!, form)
-    setBook(updated)
-    setEditing(false)
+    try {
+      const updated = await booksApi.update(id!, form)
+      setBook(updated)
+      setEditing(false)
+    } catch (e: any) {
+      setError('保存失败：' + (e.message ?? '未知错误'))
+    }
   }
 
   const handleDelete = async () => {
