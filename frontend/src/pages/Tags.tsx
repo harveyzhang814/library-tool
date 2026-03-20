@@ -7,8 +7,13 @@ export default function Tags() {
   const navigate = useNavigate()
   const [data, setData] = useState<Tag[]>([])
   const [name, setName] = useState('')
+  const [q, setQ] = useState('')
 
   useEffect(() => { tagsApi.list().then(setData) }, [])
+
+  const filtered = q.trim()
+    ? data.filter(t => t.name.toLowerCase().includes(q.trim().toLowerCase()))
+    : data
 
   const create = async () => {
     if (!name.trim()) return
@@ -28,25 +33,39 @@ export default function Tags() {
 
   return (
     <div className="space-y-7">
-      <div className="flex flex-col lg:flex-row lg:justify-between lg:items-end gap-4 border-b border-[var(--line)] pb-6">
-        <div>
-          <p className="swiss-label mb-2">Taxonomy</p>
-          <h1 className="swiss-section-title">标签管理</h1>
-        </div>
-        <div className="flex gap-2">
+      <div className="border-b border-[var(--line)] pb-6">
+        <p className="swiss-label mb-2">Taxonomy</p>
+        <h1 className="swiss-section-title">标签管理</h1>
+      </div>
+
+      <div className="ui-card p-4 flex flex-wrap gap-4 items-end">
+        <div className="flex-1 min-w-48">
+          <p className="swiss-label mb-2">搜索</p>
           <input
-            value={name}
-            onChange={e => setName(e.target.value)}
-            onKeyDown={e => e.key === 'Enter' && create()}
-            placeholder="新建标签…"
-            className="ui-input px-3 py-2 text-sm min-w-52"
+            type="search"
+            value={q}
+            onChange={e => setQ(e.target.value)}
+            placeholder="搜索标签名称…"
+            className="ui-input px-3 py-2 text-sm w-full"
           />
-          <button onClick={create} disabled={!name.trim()} className="ui-btn-primary px-4 py-2 text-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">添加</button>
+        </div>
+        <div className="flex-1 min-w-48">
+          <p className="swiss-label mb-2">快捷创建</p>
+          <div className="flex gap-2">
+            <input
+              value={name}
+              onChange={e => setName(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && create()}
+              placeholder="新建标签…"
+              className="ui-input px-3 py-2 text-sm flex-1"
+            />
+            <button onClick={create} disabled={!name.trim()} className="ui-btn-primary px-4 py-2 text-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">添加</button>
+          </div>
         </div>
       </div>
 
       <div className="flex flex-wrap gap-3">
-        {data.map(tag => (
+        {filtered.map(tag => (
           <div key={tag.id} className="flex items-center gap-2 border border-[var(--line)] bg-white px-3 py-2">
             <button
               onClick={() => navigate(`/?tag_id=${tag.id}`)}
